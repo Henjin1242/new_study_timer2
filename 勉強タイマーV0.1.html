@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>勉強タイマー</title>
+
+<style>
+:root {
+  --bg: #020617;
+  --card: #0f172a;
+  --primary: #38bdf8;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --text: #e5e7eb;
+  --sub: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #020617, #000);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+}
+
+.container {
+  width: 400px;
+  background: var(--card);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 30px 70px rgba(0,0,0,.6);
+}
+
+h1 {
+  text-align: center;
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+/* 時計 */
+.clock {
+  width: 140px;
+  height: 140px;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  position: relative;
+}
+
+.hand {
+  position: absolute;
+  width: 2px;
+  height: 60px;
+  background: var(--primary);
+  top: 10px;
+  left: 50%;
+  transform-origin: bottom;
+  transform: translateX(-50%) rotate(0deg);
+}
+
+.center-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--primary);
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.timer {
+  font-size: 34px;
+  text-align: center;
+}
+
+.mode {
+  text-align: center;
+  font-size: 13px;
+  color: var(--sub);
+  margin-bottom: 16px;
+}
+
+.buttons {
+  display: grid;
+  gap: 10px;
+}
+
+button {
+  padding: 12px;
+  border-radius: 12px;
+  border: none;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#startBtn { background: var(--success); }
+#breakBtn { background: var(--primary); display: none; }
+#resumeBtn { background: var(--success); display: none; }
+#endBtn { background: var(--danger); color: white; display: none; }
+
+/* 履歴 */
+.history {
+  margin-top: 20px;
+}
+
+.history h2 {
+  font-size: 14px;
+  margin-bottom: 8px;
+  color: var(--sub);
+}
+
+.entry {
+  background: #020617;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.entry span {
+  line-height: 1.5;
+}
+
+.entry button {
+  background: none;
+  color: var(--danger);
+  font-size: 12px;
+  border: none;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h1>勉強タイマー</h1>
+
+  <div class="clock">
+    <div class="hand" id="hand"></div>
+    <div class="center-dot"></div>
+  </div>
+
+  <div class="timer" id="display">00:00:00</div>
+  <div class="mode" id="mode">待機中</div>
+
+  <div class="buttons">
+    <button id="startBtn">勉強スタート</button>
+    <button id="breakBtn">休憩する</button>
+    <button id="resumeBtn">再開</button>
+    <button id="endBtn">勉強終了</button>
+  </div>
+
+  <div class="history">
+    <h2>勉強履歴</h2>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<script>
+let studyTime = 0;
+let breakTime = 0;
+let breakCount = 0;
+let isStudy = false;
+let timer = null;
+let seconds = 0;
+
+const display = document.getElementById("display");
+const mode = document.getElementById("mode");
+const hand = document.getElementById("hand");
+const historyList = document.getElementById("historyList");
+
+function format(sec) {
+  const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+  const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
+function startTimer() {
+  timer = setInterval(() => {
+    seconds++;
+    if (isStudy) studyTime++;
+    else breakTime++;
+    display.textContent = format(isStudy ? studyTime : breakTime);
+    hand.style.transform = `translateX(-50%) rotate(${seconds * 6}deg)`;
+  }, 1000);
+}
+
+function loadHistory() {
+  historyList.innerHTML = "";
+  const history = JSON.parse(localStorage.getItem("studyHistory") || "[]");
+  history.forEach((item, index) => {
+    const div = document.createElement("div");
+    div.className = "entry";
+    div.innerHTML = `
+      <span>
+        ${item.date}<br>
+        勉強 ${item.study} / 休憩 ${item.break}（${item.count}回）
+      </span>
+      <button onclick="deleteHistory(${index})">削除</button>
+    `;
+    historyList.appendChild(div);
+  });
+}
+
+function deleteHistory(index) {
+  const history = JSON.parse(localStorage.getItem("studyHistory"));
+  history.splice(index, 1);
+  localStorage.setItem("studyHistory", JSON.stringify(history));
+  loadHistory();
+}
+
+document.getElementById("startBtn").onclick = () => {
+  isStudy = true;
+  seconds = 0;
+  mode.textContent = "勉強中";
+  startTimer();
+  startBtn.style.display = "none";
+  breakBtn.style.display = "block";
+  endBtn.style.display = "block";
+};
+
+document.getElementById("breakBtn").onclick = () => {
+  clearInterval(timer);
+  isStudy = false;
+  breakCount++;
+  seconds = 0;
+  mode.textContent = "休憩中";
+  startTimer();
+  breakBtn.style.display = "none";
+  resumeBtn.style.display = "block";
+};
+
+document.getElementById("resumeBtn").onclick = () => {
+  clearInterval(timer);
+  isStudy = true;
+  seconds = 0;
+  mode.textContent = "勉強中";
+  startTimer();
+  resumeBtn.style.display = "none";
+  breakBtn.style.display = "block";
+};
+
+document.getElementById("endBtn").onclick = () => {
+  clearInterval(timer);
+
+  const now = new Date();
+  const date = now.toLocaleString("ja-JP");
+
+  const history = JSON.parse(localStorage.getItem("studyHistory") || "[]");
+  history.unshift({
+    date,
+    study: format(studyTime),
+    break: format(breakTime),
+    count: breakCount
+  });
+  localStorage.setItem("studyHistory", JSON.stringify(history));
+
+  loadHistory();
+
+  mode.textContent = "待機中";
+  display.textContent = "00:00:00";
+  studyTime = breakTime = breakCount = seconds = 0;
+
+  startBtn.style.display = "block";
+  breakBtn.style.display = resumeBtn.style.display = endBtn.style.display = "none";
+};
+
+loadHistory();
+</script>
+</body>
+</html>
